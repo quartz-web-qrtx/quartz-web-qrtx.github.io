@@ -1,0 +1,40 @@
+name: Deploy QUARTZ Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pages.yml]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Fetch and verify immutable release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 --output web.zip https://github.com/quartz-web-qrtx/quartz-web-qrtx.github.io/releases/download/web-preview1/QUARTZ-WebK-Pages-runtime.zip
+          echo "c20f6f7e5374c28ccb9216ff3c0e9fb86f9e99f3c0eece3ee34982a6122ca98e  web.zip" | sha256sum -c -
+          mkdir site
+          unzip -q web.zip -d site
+          test -f site/index.html
+          test -f site/site.webmanifest
+          test -f site/quartz-sw.js
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
